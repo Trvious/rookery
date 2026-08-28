@@ -166,7 +166,13 @@ $cfg = $cfg.Replace('hard_stop_enabled: false', 'hard_stop_enabled: true')
 $cfg = [regex]::Replace($cfg, '(?m)^(\s*max_turns:\s*)\d+\s*$', '${1}50')
 $cfg = [regex]::Replace($cfg, '(?ms)^streaming:(\s*\r?\n\s*)enabled:\s*false', 'streaming:${1}enabled: true')
 $cfg = $cfg.Replace('pre_update_backup: false', 'pre_update_backup: true')
-Log "  Local-model tuning applied (loop hard-stop ON, max_turns 50, streaming ON, pre-update backup ON)"
+# Non-thinking local models reject reasoning params with HTTP 400 ("does not support
+# thinking"), which silently triggers paid-fallback failover. Disable reasoning effort.
+# (If you later run a thinking-capable local model, set agent.reasoning_effort back.)
+$cfg = [regex]::Replace($cfg, '(?m)^(\s*reasoning_effort:\s*)(high|medium|low|xhigh|max|ultra|minimal)\s*$', '${1}none')
+# Never let auxiliary tasks (titles, summaries) silently engage a PAID fallback lane.
+if ($cfg -notmatch '(?m)^auxiliary:') { $cfg = $cfg.TrimEnd() + $nl + "auxiliary:$nl  free_only: true$nl" }
+Log "  Local-model tuning applied (loop hard-stop ON, max_turns 50, streaming ON, pre-update backup ON, reasoning OFF, aux free-only)"
 
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($HermesConfig, $cfg, $utf8)

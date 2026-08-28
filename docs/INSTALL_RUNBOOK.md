@@ -98,3 +98,52 @@ Verify (final): `hermes -z "What model are you? ..."` → clean reply, EXIT=0, `
 - `ollama ps` right after a test = ground truth for "did the request actually hit local" (model stays loaded ~5 min).
 - PowerShell one-liners via `-Command` mangle `$vars` — write .ps1 files and run `-File` (systemic on this setup).
 - Keep `fallback_model` present in the final config, but know it masks primary errors during debugging (E4).
+
+
+---
+
+## Published (2026-08-27)
+
+- **Repo:** https://github.com/Trvious/rookery (public, MIT, owner Trvious)
+- **End-user install:** `irm https://raw.githubusercontent.com/Trvious/rookery/main/install.ps1 | iex`
+- **Local working copy:** `C:\AI\rookery` (git, branch `main`, first commit `b691535`)
+- Repo contains: `install.ps1` (6-step installer incl. model-storage prompt), `uninstall.ps1` (config restore),
+  `README.md`, `LICENSE` (MIT), `.gitignore`, `docs/INSTALL_RUNBOOK.md` (this doc's snapshot).
+- To update: edit files in `C:\AI\rookery` → `git add -A` → `git commit -m "..."` → `git push`.
+- Auth: Git Credential Manager holds the GitHub OAuth token (established at first push).
+- NOTE: `docs/INSTALL_RUNBOOK.md` in the repo is a snapshot; this G:\ copy is the living version — re-copy + push when it changes.
+
+
+## Local-model tuning (2026-08-27, commit b130401)
+
+Applied to live config AND baked into install.ps1 Step 5 (idempotent string/regex edits):
+- `tool_loop_guardrails.hard_stop_enabled: true` — 8B models loop; warnings alone don't stop them
+- `agent.max_turns: 50` (was 150) — bounded turn budget for small models
+- `streaming.enabled: true` (top-level) — perceived-latency fix for local inference
+- `updates.pre_update_backup: true` — this install had prior `state.db.pre-update-emergency-*` scars
+
+Future installer item — Telegram bot mode (NOT yet automated): installer can winget-install Telegram
+Desktop and launch `hermes gateway setup`, but account sign-in (phone code) and the BotFather token
+paste must remain end-user steps: they're credentials. Design the step as "open BotFather → user
+pastes token into the setup prompt".
+
+
+## Telegram bot mode (2026-08-28) — WORKING
+
+- Telegram Desktop installed via winget (`Telegram.TelegramDesktop`); user created bot via @BotFather
+  (@VirileonNeo_bot) and pasted token + numeric user ID into `rookery-telegram-setup.ps1`
+  (helper at C:\AI\; writes `TELEGRAM_BOT_TOKEN` + `TELEGRAM_ALLOWED_USERS` to `~\.hermes\.env`,
+  restarts gateway). Token never transits the assistant — by design.
+- Gateway log confirmed: telegram connected (polling), 60 skill commands registered.
+
+### New error signatures
+- **E8** `HTTP 400: "<model>" does not support thinking` (gateway path; CLI may work) →
+  `agent.reasoning_effort` is set (Opus-era) but the local model has no thinking mode → request
+  rejected → Hermes silently fails over to the PAID fallback → surfaces as the E4 billing red herring.
+  Fix: `agent.reasoning_effort: none` (valid: none|minimal|low|medium|high|xhigh|max|ultra).
+  Now auto-applied by install.ps1.
+- **E9** log warning `Auxiliary client: PAID lane engaged ... OpenRouter fallback ... may incur real spend` →
+  auxiliary tasks (titles/summaries) can hit paid lanes. Fix: `auxiliary: free_only: true`.
+  Now auto-applied by install.ps1.
+- **Quality note:** 60 skills inject heavy prompt bloat; llama3.1:8b can ramble skill lists instead of
+  answering. Future Rookery item: skill-pruning step for small models.
