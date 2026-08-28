@@ -160,6 +160,14 @@ if ($cfg -match "(?ms)^providers:\s*\r?\n") {
 }
 if ($fbBlock -and $cfg -notmatch "(?m)^fallback_model:") { $cfg = $cfg.TrimEnd() + $nl + $fbBlock }
 
+# Local-model tuning (idempotent): small models need hard loop-stops, a shorter turn
+# budget, streaming for perceived latency, and backups before Hermes self-updates.
+$cfg = $cfg.Replace('hard_stop_enabled: false', 'hard_stop_enabled: true')
+$cfg = [regex]::Replace($cfg, '(?m)^(\s*max_turns:\s*)\d+\s*$', '${1}50')
+$cfg = [regex]::Replace($cfg, '(?ms)^streaming:(\s*\r?\n\s*)enabled:\s*false', 'streaming:${1}enabled: true')
+$cfg = $cfg.Replace('pre_update_backup: false', 'pre_update_backup: true')
+Log "  Local-model tuning applied (loop hard-stop ON, max_turns 50, streaming ON, pre-update backup ON)"
+
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText($HermesConfig, $cfg, $utf8)
 Log "  config.yaml updated"

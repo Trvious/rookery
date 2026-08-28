@@ -21,7 +21,9 @@ That's it. The installer will:
 2. Ask where to store model files (recommend a fast NVMe drive — slow storage slows the agent)
 3. Install Ollama (official package via winget) if missing
 4. Pull the model (`llama3.1:8b`, ~4.9 GB)
-5. Back up and rewire the Hermes config (your old model becomes the fallback)
+5. Back up and rewire the Hermes config (your old model becomes the fallback),
+   plus local-model tuning: tool-loop hard-stops, a sane turn budget (50),
+   streaming responses, and pre-update config backups
 6. Restart the Hermes gateway and run a live verification prompt
 
 ## Requirements
